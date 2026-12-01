@@ -19,7 +19,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/guards/roles-guard.js';
 import { UserRole } from '../users/user-role.enum.js';
 
-@Controller('courses')
+@Controller({path:'courses', version:'1'})
 export class CoursesController {
   constructor(private readonly coursesService: CoursesService) {}
 
