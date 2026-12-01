@@ -1,73 +1,77 @@
-import { Injectable, PipeTransform, ArgumentMetadata, NotFoundException,BadRequestException, ConflictException} from '@nestjs/common';
-import { CreateMatriculaDto } from './dto/create-matricula.dto.js';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Enrollment } from './entities/matricula.entity.js';
-import { Student } from '../students/entities/students.entity.js'; 
-import { Course } from '../courses/entities/course.entity.js';
 import { Repository } from 'typeorm';
-
-@Injectable()
-export class MatriculaValidationPipe implements PipeTransform {
-  transform(value: any, metadata: ArgumentMetadata) {
-    if (value.title) {
-      value.title = value.title.toLowerCase();
-    }
-    return value;
-  }
-}
+import {
+  CreateMatriculaDto,
+  EnrollmentsQueryDto,
+} from './dto/create-matricula.dto.js';
+import { Enrollment } from './entities/matricula.entity.js';
+import { Student } from '../students/entities/students.entity.js';
+import { Course } from '../courses/entities/course.entity.js';
 
 @Injectable()
 export class MatriculasService {
   constructor(
     @InjectRepository(Enrollment)
     private readonly matriculasRepository: Repository<Enrollment>,
-    
+
     @InjectRepository(Student)
     private readonly studentsRepository: Repository<Student>,
-    
+
     @InjectRepository(Course)
     private readonly coursesRepository: Repository<Course>,
   ) {}
 
-  async findAll(query: any): Promise<any> {
-  const qb = this.matriculasRepository
-    .createQueryBuilder('enrollment')
-    .leftJoinAndSelect('enrollment.student', 'student')
-    .leftJoinAndSelect('enrollment.course', 'course');
+  async findAll(query: EnrollmentsQueryDto): Promise<{
+    items: Enrollment[];
+    meta: { total: number; page: number; limit: number };
+  }> {
+    const qb = this.matriculasRepository
+      .createQueryBuilder('enrollment')
+      .leftJoinAndSelect('enrollment.student', 'student')
+      .leftJoinAndSelect('enrollment.course', 'course');
 
-  if (query.search) {
-    qb.andWhere('(student.name ILIKE :search OR course.title ILIKE :search)', {
-      search: `%${query.search.trim()}%`,
-    });
-  }
-  
-  if (query.studentId) {
-    qb.andWhere('student.id = :studentId', { studentId: query.studentId });
-  }
-  
-  if (query.courseId) {
-    qb.andWhere('course.id = :courseId', { courseId: query.courseId });
-  }
-  
-  if (query.activeOnly === 'true') {
-    qb.andWhere('student.isActive = :active', { active: true });
-  }
-  if (query.page && query.limit) {
+    if (query.search) {
+      qb.andWhere(
+        '(student.name ILIKE :search OR course.title ILIKE :search)',
+        { search: `%${query.search.trim()}%` },
+      );
+    }
+
+    if (query.studentId) {
+      qb.andWhere('student.id = :studentId', {
+        studentId: query.studentId,
+      });
+    }
+
+    if (query.courseId) {
+      qb.andWhere('course.id = :courseId', { courseId: query.courseId });
+    }
+
+    if (query.activeOnly === 'true') {
+      qb.andWhere('student.isActive = :active', { active: true });
+    }
+
     qb.orderBy('enrollment.id', 'ASC')
       .skip((query.page - 1) * query.limit)
       .take(query.limit);
+
+    const [items, total] = await qb.getManyAndCount();
+
+    return {
+      items,
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+      },
+    };
   }
-  const [items, total] = await qb.getManyAndCount();
-  
-  return { 
-    items, 
-    meta: { 
-      total, 
-      page: query.page ? Number(query.page) : 1, 
-      limit: query.limit ? Number(query.limit) : items.length 
-    } 
-  };
-}
 
   async findOne(id: number): Promise<Enrollment> {
     const matricula = await this.matriculasRepository.findOneBy({ id: Number(id) });
@@ -76,31 +80,63 @@ export class MatriculasService {
   }
 
   async create(dto: CreateMatriculaDto): Promise<Enrollment> {
-    const student = await this.studentsRepository.findOneBy({ id: Number(dto.studentID) });
-    if (!student) throw new NotFoundException(`Student ${dto.studentID} not found`);
-    if (!student.isActive) throw new BadRequestException('Inactive students cannot enroll');
-    const course = await this.coursesRepository.findOneBy({ id: Number(dto.courseID) });
-    if (!course) throw new NotFoundException(`Course ${dto.courseID} not found`);
+    const { student, course } = await this.resolveStudentAndCourse(dto);
+
     const duplicate = await this.matriculasRepository.findOne({
       where: { student: { id: student.id }, course: { id: course.id } },
     });
-    if (duplicate) throw new ConflictException('Student is already enrolled in this course');
+    if (duplicate) {
+      throw new ConflictException(
+        'Student is already enrolled in this course',
+      );
+    }
+
     return this.matriculasRepository.save(
       this.matriculasRepository.create({ student, course }),
     );
   }
 
-  async update(id: number, dto: CreateMatriculaDto) {
+  async update(id: number, dto: CreateMatriculaDto): Promise<Enrollment> {
     const matricula = await this.findOne(id);
-    Object.assign(matricula, dto);
+    const { student, course } = await this.resolveStudentAndCourse(dto);
+
+    const duplicate = await this.matriculasRepository.findOne({
+      where: { student: { id: student.id }, course: { id: course.id } },
+    });
+    if (duplicate && duplicate.id !== id) {
+      throw new ConflictException(
+        'Student is already enrolled in this course',
+      );
+    }
+
+    Object.assign(matricula, { student, course });
     return this.matriculasRepository.save(matricula);
   }
 
-  async remove(id: number) {
+  async remove(id: number): Promise<Enrollment> {
     const matricula = await this.findOne(id);
     await this.matriculasRepository.remove(matricula);
     return matricula;
   }
 
-  
+  private async resolveStudentAndCourse(dto: CreateMatriculaDto) {
+    const student = await this.studentsRepository.findOneBy({
+      id: Number(dto.studentID),
+    });
+    if (!student) {
+      throw new NotFoundException(`Student ${dto.studentID} not found`);
+    }
+    if (!student.isActive) {
+      throw new BadRequestException('Inactive students cannot enroll');
+    }
+
+    const course = await this.coursesRepository.findOneBy({
+      id: Number(dto.courseID),
+    });
+    if (!course) {
+      throw new NotFoundException(`Course ${dto.courseID} not found`);
+    }
+
+    return { student, course };
+  }
 }

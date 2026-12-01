@@ -1,0 +1,71 @@
+@baseUrl = http://localhost:4000
+@email = demo-{{$timestamp}}@coursehub.test
+@password = Password123!
+
+### Estado del servicio
+GET {{baseUrl}}/health
+
+### Registro
+# @name register
+POST {{baseUrl}}/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Login (guarda el token para las siguientes peticiones)
+# @name login
+POST {{baseUrl}}/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+@token = {{login.response.body.accessToken}}
+
+### Perfil autenticado
+GET {{baseUrl}}/v1/auth/me
+Authorization: Bearer {{token}}
+
+### Crear curso
+# @name createCourse
+POST {{baseUrl}}/v1/courses
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "title": "NestJS avanzado",
+  "level": "advanced"
+}
+
+### Listar cursos
+GET {{baseUrl}}/v1/courses
+
+### Detalle del curso
+GET {{baseUrl}}/v1/courses/{{createCourse.response.body.id}}
+
+### Actualizar curso (dueño)
+PATCH {{baseUrl}}/v1/courses/{{createCourse.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "title": "NestJS avanzado - edición 2026",
+  "level": "advanced"
+}
+
+### Intento de borrado como estudiante (espera 403)
+DELETE {{baseUrl}}/v1/courses/{{createCourse.response.body.id}}
+Authorization: Bearer {{token}}
+
+### Consulta GraphQL (extensión elegida)
+POST {{baseUrl}}/graphql
+Content-Type: application/json
+
+{
+  "query": "{ courses { id title level } }"
+}

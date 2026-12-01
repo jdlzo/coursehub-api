@@ -6,6 +6,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { WelcomeService } from './welcome.service.js';
 import { WelcomeController } from './welcome.controller.js';
+import { HealthController } from './health.controller.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { MatriculaModule } from './matricula/matricula.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -17,6 +18,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware.js';
 import type { Request } from 'express';
+import { InitialSchema1700000000000 } from './database/migrations/1700000000000-InitialSchema.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -25,8 +27,11 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({
-        NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
+        NODE_ENV: Joi.string()
+          .valid('development', 'test', 'production')
+          .default('development'),
         PORT: Joi.number().port().default(4000),
+        CORS_ORIGIN: Joi.string().optional(),
         DATABASE_HOST: Joi.string().required(),
         DATABASE_PORT: Joi.number().port().default(5432),
         DATABASE_NAME: Joi.string().required(),
@@ -38,28 +43,45 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        host: config.getOrThrow<string>('DATABASE_HOST'),
-        port: Number(config.getOrThrow<number>('DATABASE_PORT')),
-        username: config.getOrThrow<string>('DATABASE_USER'),
-        password: config.getOrThrow<string>('DATABASE_PASSWORD'),
-        database: config.getOrThrow<string>('DATABASE_NAME'),
-        autoLoadEntities: true,
-        synchronize: config.getOrThrow<string>('NODE_ENV') === 'development',
-      }),
+      useFactory: (config: ConfigService) => {
+        const isProduction = config.get<string>('NODE_ENV') === 'production';
+
+        return {
+          type: 'postgres',
+          host: config.getOrThrow<string>('DATABASE_HOST'),
+          port: Number(config.getOrThrow<number>('DATABASE_PORT')),
+          username: config.getOrThrow<string>('DATABASE_USER'),
+          password: config.getOrThrow<string>('DATABASE_PASSWORD'),
+          database: config.getOrThrow<string>('DATABASE_NAME'),
+          autoLoadEntities: true,
+          // Desarrollo y pruebas crean el esquema desde las entidades.
+          // Producción aplica migraciones versionadas al arrancar.
+          synchronize: !isProduction,
+          migrations: [InitialSchema1700000000000],
+          migrationsRun: isProduction,
+        };
+      },
     }),
     GraphQLModule.forRootAsync<ApolloDriverConfig>({
       driver: ApolloDriver,
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const isProd = config.get<string>('NODE_ENV') === 'production';
+        const isProduction = config.get<string>('NODE_ENV') === 'production';
+
         return {
           autoSchemaFile: true,
           sortSchema: true,
-          playground: !isProd,
-          introspection: !isProd,
+          playground: !isProduction,
+          introspection: !isProduction,
           context: ({ req }: { req: Request }) => ({ req }),
+          formatError: (formattedError) => ({
+            ...formattedError,
+            extensions: {
+              ...formattedError.extensions,
+              code:
+                formattedError.extensions?.code ?? 'INTERNAL_SERVER_ERROR',
+            },
+          }),
         };
       },
     }),
@@ -70,7 +92,11 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 20 }]),
   ],
-  controllers: [AppController, WelcomeController],
+  controllers: [
+    AppController,
+    WelcomeController,
+    HealthController,
+  ],
   providers: [AppService, WelcomeService],
 })
 export class AppModule implements NestModule {

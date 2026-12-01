@@ -1,17 +1,18 @@
-import { IsString, IsNotEmpty,IsInt, IsBoolean } from 'class-validator';
+import { PartialType } from '@nestjs/swagger';
+import { IsBoolean, IsEmail, IsInt, IsNotEmpty, IsString, Min } from 'class-validator';
 
-export class studentsdto {
-  
+export class StudentsDto {
   @IsNotEmpty()
   @IsString()
   name: string;
 
   @IsNotEmpty()
-  @IsString()
+  @IsEmail()
   email: string;
 
   @IsNotEmpty()
   @IsInt()
+  @Min(1)
   age: number;
 
   @IsNotEmpty()
@@ -20,9 +21,12 @@ export class studentsdto {
 
   @IsNotEmpty()
   @IsInt()
+  @Min(1)
   semester: number;
 
   @IsNotEmpty()
   @IsBoolean()
   isActive: boolean;
 }
+
+export class UpdateStudentDto extends PartialType(StudentsDto) {}

@@ -9,12 +9,17 @@ export class UsersService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
   ) {}
+
+  findById(id: number): Promise<User | null> {
+    return this.usersRepository.findOneBy({ id });
+  }
+
   async findByEmailWithPassword(email: string): Promise<User | null> {
-  return this.usersRepository
-    .createQueryBuilder('user')
-    .addSelect('user.passwordHash')
-    .where('user.email = :email', { email })
-    .getOne();
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.email = :email', { email })
+      .getOne();
   }
 
   findByEmail(email: string) {

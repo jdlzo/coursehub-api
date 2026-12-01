@@ -7,10 +7,10 @@ import {
 import {
   COURSE_REPOSITORY,
   type CourseRepository,
-} from '../ports/course.repository.js'; 
-import { CoursesQueryDto } from '../dto/courses-query.dto.js'; 
+} from '../ports/course.repository.js';
+import { UpdateCourseDto } from '../dto/update-course.dto.js';
 import { AuthenticatedUser } from '../../auth/types/jwt-payload.type.js';
-import { UserRole } from '../../users/user-role.enum.js'; 
+import { UserRole } from '../../users/user-role.enum.js';
 
 @Injectable()
 export class UpdateCourseUseCase {
@@ -18,12 +18,21 @@ export class UpdateCourseUseCase {
     @Inject(COURSE_REPOSITORY) private readonly courses: CourseRepository,
   ) {}
 
-  async execute(id: number, changes: CoursesQueryDto, actor: AuthenticatedUser) {
+  async execute(
+    id: number,
+    changes: UpdateCourseDto,
+    actor: AuthenticatedUser,
+  ) {
     const course = await this.courses.findById(id);
     if (!course) throw new NotFoundException('Course not found');
-    if (actor.role !== UserRole.ADMIN && course.createdByUserId !== actor.id) {
+
+    const isAdmin = actor.role === UserRole.ADMIN;
+    const isOwner = course.createdByUserId === actor.id;
+
+    if (!isAdmin && !isOwner) {
       throw new ForbiddenException('You cannot modify this course');
     }
+
     Object.assign(course, changes);
     return this.courses.save(course);
   }

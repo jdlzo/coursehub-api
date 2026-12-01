@@ -1,41 +1,45 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Student } from './entities/students.entity.js';
-import { studentsdto } from './dto/students-dto.js';
-
-@Injectable()
-export class StudentsValidationPipe{}
+import { StudentsDto, UpdateStudentDto } from './dto/students-dto.js';
 
 @Injectable()
 export class StudentsService {
-  remove: any
   constructor(
-    @InjectRepository(Student) private readonly studentsRepository: Repository<Student>,) {}
-    
+    @InjectRepository(Student)
+    private readonly studentsRepository: Repository<Student>,
+  ) {}
+
   async findAll(ID?: number): Promise<Student[]> {
     if (ID) {
       const student = await this.studentsRepository.findOneBy({ id: ID });
-        if (!student) throw new NotFoundException(`Student ${ID} not found`);
-        return [student];
+      if (!student) throw new NotFoundException(`Student ${ID} not found`);
+      return [student];
     }
     return this.studentsRepository.find();
   }
+
   async findOne(id: number): Promise<Student> {
     const student = await this.studentsRepository.findOneBy({ id });
     if (!student) throw new NotFoundException(`Student ${id} not found`);
     return student;
   }
 
-  async update(id: number, updateStudentDto: Partial<studentsdto>): Promise<Student> {
-  
+  async update(id: number, updateStudentDto: UpdateStudentDto): Promise<Student> {
     await this.findOne(id);
 
     if (updateStudentDto.email) {
       await this.ensureEmailAvailable(updateStudentDto.email, id);
     }
+
     const student = await this.studentsRepository.preload({
-      id: id,...updateStudentDto,
+      id,
+      ...updateStudentDto,
     });
 
     if (!student) {
@@ -45,9 +49,15 @@ export class StudentsService {
     return this.studentsRepository.save(student);
   }
 
-  async create(dto: studentsdto): Promise<Student> {
+  async create(dto: StudentsDto): Promise<Student> {
     await this.ensureEmailAvailable(dto.email);
     return this.studentsRepository.save(this.studentsRepository.create(dto));
+  }
+
+  async remove(id: number): Promise<Student> {
+    const student = await this.findOne(id);
+    await this.studentsRepository.remove(student);
+    return student;
   }
 
   private async ensureEmailAvailable(email: string, currentId?: number) {
@@ -56,5 +66,4 @@ export class StudentsService {
       throw new ConflictException('Email already belongs to another student');
     }
   }
-  
 }

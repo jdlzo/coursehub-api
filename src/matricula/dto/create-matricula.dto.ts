@@ -1,16 +1,26 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsString, IsOptional,IsBooleanString,Min,Max} from 'class-validator'; 
+import {
+  IsBooleanString,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
-export class CreateMatriculaDto { 
-  @IsInt() 
+export class CreateMatriculaDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsNotEmpty()
   studentID: number;
 
-  @IsInt() 
-  @IsNotEmpty() 
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @IsNotEmpty()
   courseID: number;
-
-
 }
 
 export class EnrollmentsQueryDto {

@@ -1,7 +1,6 @@
-import { IsIn, IsInt, IsNotEmpty, IsString} from 'class-validator'; 
+import { IsIn, IsNotEmpty, IsString } from 'class-validator';
 
-export class CreateCourseDto { 
-  
+export class CreateCourseDto {
   @IsString()
   @IsNotEmpty()
   title: string;
@@ -10,5 +9,4 @@ export class CreateCourseDto {
   @IsNotEmpty()
   @IsIn(['beginner', 'intermediate', 'advanced'])
   level: string;
-
 }

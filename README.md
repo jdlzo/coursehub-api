@@ -1,114 +1,247 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# CourseHub API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST + GraphQL para gestionar cursos, estudiantes y matrículas. Construida con NestJS, TypeORM y PostgreSQL, con autenticación JWT, roles, validación global, Swagger y un formato de error uniforme.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Contenido
 
-## Description
+- [Stack](#stack)
+- [Requisitos](#requisitos)
+- [Configuración](#configuración)
+- [Instalación](#instalación)
+- [Ejecución](#ejecución)
+- [Pruebas y calidad](#pruebas-y-calidad)
+- [Docker](#docker)
+- [API](#api)
+- [Flujo de demostración](#flujo-de-demostración)
+- [Decisiones de diseño](#decisiones-de-diseño)
+- [Estructura del proyecto](#estructura-del-proyecto)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Stack
 
-## Project setup
+- Node.js 24 y TypeScript 6
+- NestJS 12 (REST, GraphQL con Apollo y Swagger)
+- PostgreSQL + TypeORM 1.x
+- JWT (Passport) + bcrypt + throttling
+- Vitest + Supertest para pruebas unitarias y e2e
+- Docker multi-stage + Docker Compose
+
+## Requisitos
+
+- Node.js 24 (`node --version`)
+- npm 11+
+- PostgreSQL 16 o Docker
+- Git
+
+## Configuración
+
+1. Copia el archivo de ejemplo:
+
+   ```bash
+   cp .env.example .env
+   # Windows PowerShell: Copy-Item .env.example .env
+   ```
+
+2. Ajusta los valores. Variables soportadas:
+
+   | Variable            | Obligatoria | Default       | Descripción                                      |
+   | ------------------- | ----------- | ------------- | ------------------------------------------------ |
+   | `NODE_ENV`          | No          | `development` | `development`, `test` o `production`             |
+   | `PORT`              | No          | `4000`        | Puerto HTTP                                      |
+   | `CORS_ORIGIN`       | No          | cualquier origen | Orígenes permitidos, separados por coma       |
+   | `DATABASE_HOST`     | Sí          | —             | Host de PostgreSQL                               |
+   | `DATABASE_PORT`     | No          | `5432`        | Puerto de PostgreSQL                             |
+   | `DATABASE_NAME`     | Sí          | —             | Nombre de la base de datos                       |
+   | `DATABASE_USER`     | Sí          | —             | Usuario de PostgreSQL                            |
+   | `DATABASE_PASSWORD` | Sí          | —             | Contraseña de PostgreSQL (puede ir vacía)        |
+   | `JWT_SECRET`        | Sí          | —             | Secreto de al menos 32 caracteres                |
+   | `JWT_EXPIRES_IN`    | No          | `15m`         | Vigencia del token (formato de `jsonwebtoken`)   |
+
+3. Crea la base de datos local si no existe:
+
+   ```sql
+   CREATE DATABASE coursehub;
+   ```
+
+En `development` y `test` TypeORM sincroniza el esquema desde las entidades. En `production` se ejecutan las migraciones versionadas al arrancar (`src/database/migrations`).
+
+## Instalación
 
 ```bash
-$ npm install
+npm ci
 ```
 
-## Compile and run the project
+## Ejecución
 
 ```bash
-# development
-$ npm run start
+# Desarrollo con recarga
+npm run start:dev
 
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+# Compilar y ejecutar como producción
+npm run build
+npm run start:prod
 ```
 
-## Run tests
+Servicios disponibles:
+
+- API REST: `http://localhost:4000/v1`
+- Swagger UI: `http://localhost:4000/api`
+- GraphQL: `http://localhost:4000/graphql` (playground solo fuera de producción)
+- Salud: `http://localhost:4000/health`
+
+## Pruebas y calidad
 
 ```bash
-# unit tests
-$ npm run test
+# Lint (oxlint)
+npm run lint
 
-# e2e tests
-$ npm run test:e2e
+# Pruebas unitarias (no requieren base de datos)
+npm test
 
-# test coverage
-$ npm run test:cov
+# Pruebas e2e (requieren PostgreSQL y variables DATABASE_*)
+npm run test:e2e
+
+# Cobertura
+npm run test:cov
 ```
 
-## Deployment
+El workflow `.github/workflows/quality.yml` levanta PostgreSQL 16, ejecuta lint, pruebas unitarias, pruebas e2e y el build en cada push o pull request.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Docker
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+La forma más rápida de levantar API + PostgreSQL:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+docker compose up --build
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+- API: `http://localhost:4000`
+- Swagger UI: `http://localhost:4000/api`
+- PostgreSQL: dentro de la red de Compose (no se publica al host)
 
-## Observability
+Si el puerto 4000 está ocupado, usa otro puerto de host sin tocar el contenedor:
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+```bash
+API_PORT=4010 docker compose up --build
+# PowerShell: $env:API_PORT='4010'; docker compose up --build
+```
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+Compose usa `NODE_ENV=production`, por lo que el esquema se crea con la migración inicial. Cambia `JWT_SECRET` en producción:
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+```bash
+JWT_SECRET="un-secreto-largo-y-aleatorio" docker compose up --build
+```
 
-## Resources
+## API
 
-Check out a few resources that may come in handy when working with NestJS:
+### Autenticación
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observer](https://observer.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+| Método | Ruta                 | Acceso        | Descripción                     |
+| ------ | -------------------- | ------------- | ------------------------------- |
+| POST   | `/v1/auth/register`  | Público       | Registra un usuario (`student`) |
+| POST   | `/v1/auth/login`     | Público (5/min) | Devuelve `accessToken`        |
+| GET    | `/v1/auth/me`        | Autenticado   | Perfil del token actual         |
 
-## Support
+### Cursos
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+| Método | Ruta                | Acceso                          |
+| ------ | ------------------- | ------------------------------- |
+| GET    | `/v1/courses`       | Público                         |
+| GET    | `/v1/courses/:id`   | Público                         |
+| POST   | `/v1/courses`       | Autenticado                     |
+| PATCH  | `/v1/courses/:id`   | Dueño del curso o administrador |
+| DELETE | `/v1/courses/:id`   | Administrador                   |
 
-## Stay in touch
+`GET /v1/courses` acepta `level`, `page`, `limit`, `sortBy` (`id`, `title`, `level`) y `order` (`ASC`, `DESC`).
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+### Estudiantes y matrículas
 
-## License
+| Recurso         | Lectura | Escritura     | Borrado       |
+| --------------- | ------- | ------------- | ------------- |
+| `/v1/students`  | Pública | Autenticado   | Administrador |
+| `/v1/matriculas`| Pública | Autenticado   | Administrador |
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### Formato de error
+
+Todos los errores REST usan la misma estructura:
+
+```json
+{
+  "statusCode": 404,
+  "error": "NotFoundException",
+  "message": "Course 99 not found",
+  "path": "/v1/courses/99",
+  "timestamp": "2026-12-01T19:00:00.000Z"
+}
+```
+
+En GraphQL el error conserva el `code` estándar en `extensions`.
+
+## Flujo de demostración
+
+Con la API levantada:
+
+1. Registra un usuario y guarda el token:
+
+   ```bash
+   curl -X POST http://localhost:4000/v1/auth/register \
+     -H "Content-Type: application/json" \
+     -d "{\"email\":\"demo@coursehub.test\",\"password\":\"Password123!\"}"
+
+   curl -X POST http://localhost:4000/v1/auth/login \
+     -H "Content-Type: application/json" \
+     -d "{\"email\":\"demo@coursehub.test\",\"password\":\"Password123!\"}"
+   ```
+
+2. Crea un curso con el token:
+
+   ```bash
+   curl -X POST http://localhost:4000/v1/courses \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer <accessToken>" \
+     -d "{\"title\":\"NestJS avanzado\",\"level\":\"advanced\"}"
+   ```
+
+3. Consulta los cursos y el detalle:
+
+   ```bash
+   curl http://localhost:4000/v1/courses
+   curl http://localhost:4000/v1/courses/1
+   ```
+
+4. Prueba la extensión GraphQL:
+
+   ```bash
+   curl -X POST http://localhost:4000/graphql \
+     -H "Content-Type: application/json" \
+     -d "{\"query\":\"{ courses { id title level } }\"}"
+   ```
+
+La colección de peticiones lista para VS Code REST Client está en [`docs/demo.http`](docs/demo.http).
+
+## Decisiones de diseño
+
+La defensa completa de las decisiones de arquitectura, seguridad, calidad y operación está en [`docs/adr/0001-decisiones-arquitectura-seguridad-calidad-operacion.md`](docs/adr/0001-decisiones-arquitectura-seguridad-calidad-operacion.md). Resumen:
+
+- **Arquitectura:** módulos por dominio y puertos/adaptadores en cursos (`CoursesService` para lectura/creación, `UpdateCourseUseCase` para la regla de propiedad).
+- **Seguridad:** JWT con rol consultado en base de datos en cada petición, escrituras autenticadas, borrados solo para administradores y contraseñas con bcrypt.
+- **Calidad:** validación global, errores uniformes, Swagger, pruebas unitarias y e2e con PostgreSQL real en CI.
+- **Operación:** Docker multi-stage, Compose con PostgreSQL, healthcheck y migraciones automáticas en producción.
+
+El mapeo punto por punto contra la checklist de la última sesión está en [`docs/CUMPLIMIENTO.md`](docs/CUMPLIMIENTO.md).
+
+## Estructura del proyecto
+
+```text
+src/
+  auth/                 Registro, login, JWT y roles
+  common/               Filtro de errores, interceptor y middleware
+  courses/              Dominio de cursos (controller, service, GraphQL, puertos)
+  database/migrations/  Migración inicial para producción
+  matricula/            Matrículas
+  students/             Estudiantes
+  users/                Usuarios y roles
+  app.setup.ts          Configuración compartida (REST, versionado, Swagger)
+  main.ts               Punto de entrada
+test/                   Pruebas e2e
+docs/                   ADR, checklist y colección de peticiones
+```

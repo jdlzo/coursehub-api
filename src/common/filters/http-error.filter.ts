@@ -4,12 +4,26 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
+/**
+ * Formato uniforme para errores HTTP:
+ * { statusCode, error, message, path, timestamp }
+ *
+ * En el contexto GraphQL se delega el error a Apollo para que lo formatee
+ * con `formatError` (ver AppModule), evitando mezclar APIs de transporte.
+ */
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpErrorFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost) {
+    if (host.getType() !== 'http') {
+      throw exception;
+    }
+
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
@@ -30,15 +44,24 @@ export class HttpErrorFilter implements ExceptionFilter {
           : (rawResponse as { message?: string | string[] })?.message ??
             'Error';
 
+    const error =
+      exception instanceof HttpException
+        ? exception.name
+        : 'InternalServerError';
+
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
-      console.error('Unhandled error:', exception);
+      this.logger.error(
+        `Unhandled error on ${request.method} ${request.originalUrl}`,
+        exception instanceof Error ? exception.stack : String(exception),
+      );
     }
 
     response.status(status).json({
       statusCode: status,
-      path: request.url,
-      timestamp: new Date().toISOString(),
+      error,
       message,
+      path: request.originalUrl,
+      timestamp: new Date().toISOString(),
     });
   }
 }
